@@ -350,7 +350,8 @@ public class ClientEmojiHandler {
                     : definition.group.trim();
             emoji.keys.addAll(keys);
             emoji.url = definition.url;
-            emoji.path = definition.path;
+            emoji.path = worldBased && definition.path != null
+                    && !Emoji.RESOURCE_PATH.matcher(definition.path).matches() ? null : definition.path;
             emoji.cacheDirectory = worldBased ? EmojiCache.worldDirectory() : EmojiCache.globalDirectory();
             if (!emoji.hasSource()) {
                 skip("Skipping the emoji " + definition.name + ", it needs a url, a path or an api");

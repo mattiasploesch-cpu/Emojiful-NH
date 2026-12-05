@@ -43,7 +43,7 @@ public class Emoji {
     private static final int MAX_CONCURRENT_LOADS = 6;
     private static final Queue<Emoji> WAITING = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger RUNNING = new AtomicInteger(0);
-    private static final Pattern RESOURCE_PATH = Pattern.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
+    public static final Pattern RESOURCE_PATH = Pattern.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
     private static final ExecutorService LOADERS = Executors.newFixedThreadPool(4, task -> {
         Thread thread = new Thread(task, "Emojiful Emoji Loader");
         thread.setDaemon(true);
