@@ -24,6 +24,11 @@ public class EmojiRenderer {
 
     public static final int EMOJI_SIZE = 9;
 
+    /**
+     * The ink of a text line sits at y .. y + 6, centring the 9px emoji on it means lifting it by 1.5px.
+     */
+    public static final float EMOJI_Y_OFFSET = -1.5F;
+
     private static final Map<String, Emoji> EMOJIS = new HashMap<>();
     private static boolean colonKeys = true;
     private static int longestKey;
@@ -114,6 +119,61 @@ public class EmojiRenderer {
         return suggestions;
     }
 
+    /**
+     * Queues the textures of every emoji in the text, so a string that is measured first (tooltips of Waila and NEI do
+     * that) has its images ready when it is drawn a moment later.
+     */
+    public static void request(String text) {
+        if (EMOJIS.isEmpty() || text == null) {
+            return;
+        }
+        int from = 0;
+        while (true) {
+            int[] match = nextMatch(text, from);
+            if (match == null) {
+                return;
+            }
+            Emoji emoji = getEmoji(text.substring(match[0], match[1]));
+            if (emoji != null) {
+                emoji.checkLoad();
+            }
+            from = match[1];
+        }
+    }
+
+    /**
+     * Draws a string that may contain emoji keys with the given font renderer. Every GUI that renders its text through
+     * {@link FontRenderer} (chat, the emoji menu, tooltips of Waila and NEI, item names, ...) ends up here.
+     */
+    public static int drawString(FontRenderer font, String text, int x, int y, int color, boolean dropShadow) {
+        int cursor = x;
+        int from = 0;
+        while (true) {
+            int[] match = nextMatch(text, from);
+            if (match == null) {
+                break;
+            }
+            if (match[0] > from) {
+                cursor = font.drawString(text.substring(from, match[0]), cursor, y, color, dropShadow);
+            }
+            Emoji emoji = getEmoji(text.substring(match[0], match[1]));
+            if (emoji == null) {
+                cursor = font.drawString(text.substring(match[0], match[1]), cursor, y, color, dropShadow);
+            } else {
+                if (dropShadow) {
+                    drawEmoji(emoji, cursor + 1, y + EMOJI_Y_OFFSET + 1, EMOJI_SIZE, 0xFF3F3F3F);
+                }
+                drawEmoji(emoji, cursor, y + EMOJI_Y_OFFSET, EMOJI_SIZE, color);
+                cursor += EMOJI_SIZE;
+            }
+            from = match[1];
+        }
+        if (from < text.length()) {
+            cursor = font.drawString(text.substring(from), cursor, y, color, dropShadow);
+        }
+        return cursor;
+    }
+
     public static int getStringWidth(FontRenderer font, String text) {
         int width = 0;
         int from = 0;
@@ -145,7 +205,12 @@ public class EmojiRenderer {
     public static void drawEmoji(Emoji emoji, float x, float y, float size, int color) {
         ResourceLocation texture = emoji.getResourceLocationForBinding();
         Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
+        // Overlays like the Waila hud or the NEI tooltips draw with their own GL state, so set up the parts a textured
+        // quad needs instead of relying on the caller (chat leaves everything enabled, others do not).
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         float alpha = (color >> 24 & 255) / 255F;
