@@ -69,6 +69,7 @@ public class EmojiMenuScreen extends CustomModularScreen {
     private List<EmojiButton> buttons;
     private List<CategoryRow> rows;
     private Grid grid;
+    private int columns = 1;
     private TextFieldWidget search;
     private String query;
     private String lastText;
@@ -105,6 +106,7 @@ public class EmojiMenuScreen extends CustomModularScreen {
         int contentX = SIDEBAR_W + 5;
         int contentW = Math.max(64, panelW - contentX - 5);
         int columns = Math.max(1, contentW / (CELL + CELL_GAP * 2));
+        this.columns = columns;
         int searchTop = TOOLBAR_H + 3;
         int searchH = 16;
         int gridTop = searchTop + searchH + 3;
@@ -248,6 +250,7 @@ public class EmojiMenuScreen extends CustomModularScreen {
                 : null;
         boolean favoritesOnly = this.selectedCategory == ROW_FAVORITES;
         int matched = 0;
+        List<EmojiButton> shown = new ArrayList<>();
         for (EmojiButton button : this.buttons) {
             boolean inSection = favoritesOnly ? EmojiFavorites.contains(button.emoji)
                     : category == null || category.equals(button.emoji.group);
@@ -255,10 +258,17 @@ public class EmojiMenuScreen extends CustomModularScreen {
             if (matches) {
                 ++matched;
             }
-            button.setEnabled(matches && matched <= MAX_CELLS);
+            boolean visible = matches && matched <= MAX_CELLS;
+            button.setEnabled(visible);
+            if (visible) {
+                shown.add(button);
+            }
         }
         this.matchedCount = matched;
-        this.shownCount = Math.min(matched, MAX_CELLS);
+        this.shownCount = shown.size();
+        // Disabling a cell only hides it, the grid keeps its slot. Rebuild the matrix from the matches so the
+        // result packs into the top of the grid and narrows down while typing, the way a nei search does.
+        this.grid.gridOf(this.columns, shown);
         this.grid.scheduleResize();
     }
 
