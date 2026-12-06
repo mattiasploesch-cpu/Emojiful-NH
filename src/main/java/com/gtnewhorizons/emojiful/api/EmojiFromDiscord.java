@@ -13,4 +13,13 @@ public class EmojiFromDiscord extends Emoji {
         }
         return ASSETS_URL + name + (animated ? ".gif" : ".png");
     }
+
+    /**
+     * Discord keeps the animation flag in the pack, the url alone is not enough when it points at the cdn with a size
+     * query.
+     */
+    @Override
+    public boolean isAnimated() {
+        return animated || super.isAnimated();
+    }
 }

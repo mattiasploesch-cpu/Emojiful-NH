@@ -121,6 +121,27 @@ public class Emoji {
         return url;
     }
 
+    /**
+     * @return true when the source is an animated image, so the frames have to be split apart
+     */
+    public boolean isAnimated() {
+        String source = getUrl();
+        if (source == null) {
+            return false;
+        }
+        // The cdn urls carry a query (?size=128), so the suffix has to be read from the path alone.
+        int end = source.length();
+        int query = source.indexOf('?');
+        if (query >= 0) {
+            end = query;
+        }
+        int fragment = source.indexOf('#');
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        return source.substring(0, end).toLowerCase(Locale.ROOT).endsWith(".gif");
+    }
+
     public boolean hasSource() {
         return getUrl() != null || path != null;
     }
@@ -169,7 +190,7 @@ public class Emoji {
                 if (!cache.isFile()) {
                     download(cache);
                 }
-                if (EmojifulConfig.loadGifEmojis() && getUrl().toLowerCase(Locale.ROOT).endsWith(".gif")) {
+                if (EmojifulConfig.loadGifEmojis() && isAnimated()) {
                     return EmojiUtil.splitGif(cache);
                 }
                 return single(ImageIO.read(cache));
