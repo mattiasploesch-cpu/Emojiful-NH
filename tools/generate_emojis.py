@@ -83,9 +83,10 @@ STYLES = [
         "prefixes": ["2D/png/128/emoji_u"],
     },
 ]
-# Packs that are not generated from the emoji-datasource list, the GTNH discord set is written by
-# tools/fetch_discord_emojis.py and has to survive a regeneration.
-HAND_WRITTEN = {"gtnh"}
+# Packs that are not generated from the emoji-datasource list and have to survive a regeneration:
+# the GTNH discord set comes from tools/fetch_discord_emojis.py, the standard discord set from
+# tools/generate_discord_pack.py. The value is the name the pack browser shows.
+HAND_WRITTEN = {"gtnh": "GTNH Emojis", "discord": "Discord Emojis"}
 DEFAULT_OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources/assets/emojiful"
 DEFAULT_LIMIT = 100
 MAX_EXTRA_KEYS = 2
@@ -258,16 +259,20 @@ def pick_keys(item, name, used):
 def hand_written_packs(packs_dir):
     """Index entries of the packs that are written by hand instead of generated."""
     packs = []
-    for path in sorted((packs_dir / "gtnh").glob("*.pack.json")):
-        category = path.name[: -len(".pack.json")]
-        packs.append(
-            {
-                "name": "GTNH | " + pretty(category),
-                "file": "gtnh-" + path.name,
-                "resource": "assets/emojiful/packs/gtnh/" + path.name,
-                "count": len(json.loads(path.read_text(encoding="utf-8"))),
-            }
-        )
+    for folder, label in sorted(HAND_WRITTEN.items()):
+        files = sorted((packs_dir / folder).glob("*.pack.json"))
+        for path in files:
+            category = path.name[: -len(".pack.json")]
+            # A folder that holds one pack is named after its label, a split one keeps the category.
+            name = label if len(files) == 1 else label + " | " + pretty(category)
+            packs.append(
+                {
+                    "name": name,
+                    "file": folder + "-" + path.name,
+                    "resource": "assets/emojiful/packs/" + folder + "/" + path.name,
+                    "count": len(json.loads(path.read_text(encoding="utf-8"))),
+                }
+            )
     return packs
 
 

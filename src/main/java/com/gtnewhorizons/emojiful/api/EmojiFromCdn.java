@@ -5,6 +5,10 @@ import java.util.Locale;
 public class EmojiFromCdn extends Emoji {
 
     public static final String JSDELIVR = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/%s.png";
+    /**
+     * The same artwork as JSDELIVR, but as the vector file discord itself draws.
+     */
+    public static final String TWEMOJI_SVG = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/%s.svg";
     public static final String OPENMOJI = "https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@15.1.0/color/72x72/%s.png";
     public static final String JOYPIXELS = "https://cdn.jsdelivr.net/joypixels/assets/8.0/png/unicode/64/%s.png";
     public static final String APPLE = "https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/%s.png";

@@ -23,12 +23,15 @@ public final class EmojiProvider {
     public static final String MESSENGER = "messenger";
     public static final String NOTO = "noto";
     public static final String EMOJICDN = "emojicdn";
+    /** Vector artwork, the mod rasterizes it before it is drawn. */
+    public static final String SVG = "svg";
 
     private static final List<String> NAMES = Arrays.asList(
             GITHUB,
             DISCORD,
             GTNH,
             TWEMOJI,
+            SVG,
             EMOJIPEDIA,
             EMOJIDB,
             JSDELIVR,
@@ -61,6 +64,9 @@ public final class EmojiProvider {
                     break;
                 case TWEMOJI:
                     emoji = new EmojiFromTwitmoji();
+                    break;
+                case SVG:
+                    emoji = new EmojiFromCdn(EmojiFromCdn.TWEMOJI_SVG, false, false);
                     break;
                 case EMOJIPEDIA:
                     emoji = new EmojiFromEmojipedia();

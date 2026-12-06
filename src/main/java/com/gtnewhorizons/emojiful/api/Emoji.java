@@ -139,21 +139,15 @@ public class Emoji {
      * @return true when the source is an animated image, so the frames have to be split apart
      */
     public boolean isAnimated() {
-        String source = getUrl();
-        if (source == null) {
-            return false;
-        }
         // The cdn urls carry a query (?size=128), so the suffix has to be read from the path alone.
-        int end = source.length();
-        int query = source.indexOf('?');
-        if (query >= 0) {
-            end = query;
-        }
-        int fragment = source.indexOf('#');
-        if (fragment >= 0 && fragment < end) {
-            end = fragment;
-        }
-        return source.substring(0, end).toLowerCase(Locale.ROOT).endsWith(".gif");
+        return EmojiUtil.hasSuffix(getUrl(), ".gif");
+    }
+
+    /**
+     * @return true when the artwork is a vector file that has to be turned into a bitmap before it can be drawn
+     */
+    public boolean isSvg() {
+        return EmojiUtil.isSvg(getUrl());
     }
 
     public boolean hasSource() {
@@ -210,6 +204,9 @@ public class Emoji {
                 return single(ImageIO.read(cache));
             }
             try (InputStream stream = openSource()) {
+                if (EmojiUtil.isSvg(path)) {
+                    return single(EmojiUtil.rasterizeSvg(EmojiUtil.readSvg(stream)));
+                }
                 return single(ImageIO.read(stream));
             }
         } catch (Exception e) {
@@ -237,11 +234,34 @@ public class Emoji {
             if (connection.getResponseCode() / 100 != 2) {
                 throw new IOException("Unexpected response " + connection.getResponseCode() + " for " + getUrl());
             }
-            FileUtils.copyInputStreamToFile(connection.getInputStream(), cache);
+            // An svg is rendered once here and the cache then holds a png like every other emoji, so the conversion
+            // never happens twice for the same emoji.
+            String contentType = connection.getContentType();
+            if (isSvg() || (contentType != null && contentType.contains("svg"))) {
+                store(EmojiUtil.rasterizeSvg(EmojiUtil.readSvg(connection.getInputStream())), cache);
+            } else {
+                FileUtils.copyInputStreamToFile(connection.getInputStream(), cache);
+            }
         } finally {
             if (connection != null) {
                 connection.disconnect();
             }
+        }
+    }
+
+    /**
+     * Writes a rendered emoji next to its cache entry first, an interrupted write must not leave a broken image behind.
+     */
+    private static void store(BufferedImage image, File cache) throws IOException {
+        File temporary = new File(cache.getParentFile(), cache.getName() + ".tmp");
+        if (!ImageIO.write(image, "png", temporary)) {
+            throw new IOException("Could not write " + temporary);
+        }
+        if (cache.isFile() && !cache.delete()) {
+            throw new IOException("Could not replace " + cache);
+        }
+        if (!temporary.renameTo(cache)) {
+            throw new IOException("Could not store " + cache);
         }
     }
 

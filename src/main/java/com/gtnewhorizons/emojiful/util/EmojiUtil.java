@@ -3,10 +3,15 @@ package com.gtnewhorizons.emojiful.util;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -17,6 +22,8 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.w3c.dom.Node;
 
 import com.gtnewhorizons.emojiful.Constants;
+import com.kitfox.svg.SVGDiagram;
+import com.kitfox.svg.SVGUniverse;
 
 public class EmojiUtil {
 
@@ -35,6 +42,90 @@ public class EmojiUtil {
      * delay of 0 as 100 ms, which is what the default does here as well.
      */
     private static final int DEFAULT_DELAY = 10;
+    /**
+     * Discord and twemoji serve their artwork as svg. An emoji is drawn at 9 to 18 pixels, the bitmap is rasterized at
+     * the 72 pixel canvas every other style uses so one size fits all of them.
+     */
+    public static final int SVG_SIZE = 72;
+    /** An emoji svg is a few kilobytes, this only stops a broken answer from filling the memory. */
+    private static final int MAX_SVG_BYTES = 512 * 1024;
+
+    /**
+     * @param suffix the file ending to look for, for example ".svg"
+     * @return true when the url path ends with that suffix, a query or fragment is ignored
+     */
+    public static boolean hasSuffix(String source, String suffix) {
+        if (source == null) {
+            return false;
+        }
+        int end = source.length();
+        int query = source.indexOf('?');
+        if (query >= 0) {
+            end = query;
+        }
+        int fragment = source.indexOf('#');
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        return source.substring(0, end).toLowerCase(Locale.ROOT).endsWith(suffix);
+    }
+
+    public static boolean isSvg(String source) {
+        return hasSuffix(source, ".svg");
+    }
+
+    /**
+     * Reads at most {@link #MAX_SVG_BYTES} of an svg, a broken host must not be able to stream an endless file.
+     */
+    public static byte[] readSvg(InputStream stream) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        int read;
+        while ((read = stream.read(chunk)) != -1) {
+            if (buffer.size() + read > MAX_SVG_BYTES) {
+                throw new IOException("The svg is larger than " + MAX_SVG_BYTES + " bytes");
+            }
+            buffer.write(chunk, 0, read);
+        }
+        return buffer.toByteArray();
+    }
+
+    /**
+     * Turns svg artwork into the bitmap the chat draws. The result has an alpha channel and is scaled to the canvas
+     * size of the vector file.
+     */
+    public static BufferedImage rasterizeSvg(byte[] svg) throws IOException {
+        try {
+            SVGUniverse universe = new SVGUniverse();
+            URI uri = universe.loadSVG(new ByteArrayInputStream(svg), "emoji");
+            SVGDiagram diagram = universe.getDiagram(uri);
+            if (diagram == null) {
+                throw new IOException("The svg has no drawing");
+            }
+            double width = diagram.getWidth();
+            double height = diagram.getHeight();
+            if (width <= 0 || height <= 0) {
+                throw new IOException("The svg has no size");
+            }
+            double scale = SVG_SIZE / Math.max(width, height);
+            int targetWidth = Math.max(1, (int) Math.round(width * scale));
+            int targetHeight = Math.max(1, (int) Math.round(height * scale));
+            BufferedImage image = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_4BYTE_ABGR);
+            Graphics2D graphics = image.createGraphics();
+            try {
+                graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                graphics.scale(targetWidth / width, targetHeight / height);
+                diagram.render(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            return image;
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException("Could not render the svg: " + e.getMessage(), e);
+        }
+    }
 
     public static String cleanStringForRegex(String string) {
         return string.replaceAll("\\)", "\\\\)").replaceAll("\\(", "\\\\(").replaceAll("\\|", "\\\\|")
