@@ -12,6 +12,7 @@ import net.minecraftforge.client.event.GuiOpenEvent;
 import org.lwjgl.input.Keyboard;
 
 import com.cleanroommc.modularui.factory.ClientGUI;
+import com.gtnewhorizons.emojiful.api.Emoji;
 import com.gtnewhorizons.emojiful.client.EmojiMenuScreen;
 import com.gtnewhorizons.emojiful.client.EmojiPackScreen;
 import com.gtnewhorizons.emojiful.client.EmojifulChatGui;
@@ -109,6 +110,8 @@ public class ClientHandler {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        // Animated emojis upload a few of their frames every tick instead of all at once.
+        Emoji.pumpFrameUploads();
         while (OPEN_PACKS.isPressed()) {
             if (Minecraft.getMinecraft().currentScreen == null) {
                 openPackBrowser();

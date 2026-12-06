@@ -41,7 +41,13 @@ public class Emoji {
 
     private static final AtomicInteger UID = new AtomicInteger(0);
     private static final int MAX_CONCURRENT_LOADS = 6;
+    /**
+     * Frames that are uploaded per client tick. A gif has up to 48 frames, uploading them all at once would stall the
+     * frame the emoji is drawn for the first time.
+     */
+    private static final int FRAME_UPLOADS_PER_TICK = 8;
     private static final Queue<Emoji> WAITING = new ConcurrentLinkedQueue<>();
+    private static final Queue<FrameUpload> FRAME_UPLOADS = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger RUNNING = new AtomicInteger(0);
     public static final Pattern RESOURCE_PATH = Pattern.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
     private static final ExecutorService LOADERS = Executors.newFixedThreadPool(4, task -> {
@@ -58,8 +64,14 @@ public class Emoji {
     public File cacheDirectory;
     public boolean deleteOldTexture;
     public List<EmojiTexture> img = new ArrayList<>();
+    /**
+     * One entry per 10 ms step of the animation. Null while the frame is still waiting for its texture, the first frame
+     * is drawn instead so an emoji that is drawn right after it was loaded never shows a placeholder in between.
+     */
     public List<ResourceLocation> frames = new ArrayList<>();
     public boolean finishedLoading;
+
+    private ResourceLocation firstFrame;
 
     private boolean loading;
     private boolean queued;
@@ -112,9 +124,11 @@ public class Emoji {
             }
             deleteOldTexture = false;
         }
-        return finishedLoading && !frames.isEmpty()
-                ? frames.get((int) (System.currentTimeMillis() / 10D % frames.size()))
-                : loading_texture;
+        if (!finishedLoading || frames.isEmpty()) {
+            return loading_texture;
+        }
+        ResourceLocation frame = frames.get((int) (System.currentTimeMillis() / 10D % frames.size()));
+        return frame == null ? firstFrame : frame;
     }
 
     public String getUrl() {
@@ -260,17 +274,69 @@ public class Emoji {
             return;
         }
         int frame = 0;
+        int slot = 0;
+        frames.clear();
+        List<FrameUpload> pending = new ArrayList<>(loaded.size());
         for (Pair<BufferedImage, Integer> entry : loaded) {
-            EmojiTexture texture = new EmojiTexture(entry.getKey());
+            int delay = Math.max(1, entry.getValue());
             ResourceLocation location = new ResourceLocation(
                     Constants.MOD_ID,
                     "textures/emoji/" + safeName() + "_" + UID.incrementAndGet() + "_" + frame + ".png");
-            Minecraft.getMinecraft().getTextureManager().loadTexture(location, texture);
-            img.add(texture);
-            for (int i = 0; i < Math.max(1, entry.getValue()); ++i) {
-                frames.add(location);
+            pending.add(new FrameUpload(this, location, new EmojiTexture(entry.getKey()), slot, slot + delay));
+            // Every delay step is one slot, so the playback keeps its gif timing while the frames arrive.
+            for (int i = 0; i < delay; ++i) {
+                frames.add(null);
             }
+            slot += delay;
             ++frame;
+        }
+        // The first frame is there right away, the rest follows over the next ticks.
+        upload(pending.remove(0));
+        FRAME_UPLOADS.addAll(pending);
+    }
+
+    /**
+     * Uploads the next frames of the animated emojis, called once per client tick so the work is spread out.
+     */
+    public static void pumpFrameUploads() {
+        for (int i = 0; i < FRAME_UPLOADS_PER_TICK; ++i) {
+            FrameUpload upload = FRAME_UPLOADS.poll();
+            if (upload == null) {
+                return;
+            }
+            try {
+                upload(upload);
+            } catch (Exception e) {
+                Constants.LOG.warn("Could not upload a frame of " + upload.emoji.name, e);
+            }
+        }
+    }
+
+    private static void upload(FrameUpload upload) {
+        Minecraft.getMinecraft().getTextureManager().loadTexture(upload.location, upload.texture);
+        upload.emoji.img.add(upload.texture);
+        if (upload.emoji.firstFrame == null) {
+            upload.emoji.firstFrame = upload.location;
+        }
+        for (int slot = upload.from; slot < upload.to; ++slot) {
+            upload.emoji.frames.set(slot, upload.location);
+        }
+    }
+
+    private static final class FrameUpload {
+
+        private final Emoji emoji;
+        private final ResourceLocation location;
+        private final EmojiTexture texture;
+        private final int from;
+        private final int to;
+
+        private FrameUpload(Emoji emoji, ResourceLocation location, EmojiTexture texture, int from, int to) {
+            this.emoji = emoji;
+            this.location = location;
+            this.texture = texture;
+            this.from = from;
+            this.to = to;
         }
     }
 

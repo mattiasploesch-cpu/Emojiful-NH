@@ -1,8 +1,10 @@
 package com.gtnewhorizons.emojiful.client;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityClientPlayerMP;
@@ -374,9 +376,13 @@ public class EmojiMenuScreen extends CustomModularScreen {
 
     private static final class EmojiIcon implements IDrawable {
 
+        /**
+         * An animated emoji changes its texture up to a hundred times a second, so the drawables are shared instead of
+         * building a new one for every frame of every visible cell.
+         */
+        private static final Map<ResourceLocation, UITexture> TEXTURES = new FrameTextures();
+
         private final Emoji emoji;
-        private ResourceLocation location;
-        private UITexture texture;
 
         private EmojiIcon(Emoji emoji) {
             this.emoji = emoji;
@@ -384,20 +390,32 @@ public class EmojiMenuScreen extends CustomModularScreen {
 
         @Override
         public void draw(GuiContext context, int x, int y, int width, int height, WidgetTheme widgetTheme) {
-            UITexture current = this.texture();
-            if (current == null) {
-                return;
-            }
-            current.draw(x + 1, y + 1, width - 2, height - 2);
+            texture(this.emoji.getResourceLocationForBinding()).draw(x + 1, y + 1, width - 2, height - 2);
         }
 
-        private UITexture texture() {
-            ResourceLocation current = this.emoji.getResourceLocationForBinding();
-            if (this.texture == null || !current.equals(this.location)) {
-                this.location = current;
-                this.texture = UITexture.builder().location(current).fullImage().nonOpaque().build();
+        private static UITexture texture(ResourceLocation location) {
+            UITexture cached = TEXTURES.get(location);
+            if (cached != null) {
+                return cached;
             }
-            return this.texture;
+            UITexture built = UITexture.builder().location(location).fullImage().nonOpaque().build();
+            TEXTURES.put(location, built);
+            return built;
+        }
+
+        private static final class FrameTextures extends LinkedHashMap<ResourceLocation, UITexture> {
+
+            private static final long serialVersionUID = 1L;
+            private static final int MAX_TEXTURES = 512;
+
+            private FrameTextures() {
+                super(64, 0.75F, true);
+            }
+
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<ResourceLocation, UITexture> eldest) {
+                return size() > MAX_TEXTURES;
+            }
         }
     }
 }
