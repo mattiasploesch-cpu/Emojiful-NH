@@ -105,7 +105,11 @@ public class ClientEmojiHandler {
             try {
                 if (name.toLowerCase(Locale.ROOT).endsWith(PACK_SUFFIX)) {
                     ++packs;
+                    int before = Constants.EMOJI_LIST.size();
                     addPack(gson, file.getValue());
+                    // One line per pack, so a pack that was added in the browser but shows nothing tells why.
+                    Constants.LOG.info(
+                            "Emoji pack " + name + " added " + (Constants.EMOJI_LIST.size() - before) + " emojis");
                 } else {
                     addDefinitions(
                             new EmojiDefinition[] { gson.fromJson(file.getValue(), EmojiDefinition.class) },

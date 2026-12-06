@@ -22,6 +22,7 @@ import com.cleanroommc.modularui.screen.viewport.GuiContext;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetTheme;
 import com.cleanroommc.modularui.value.StringValue;
+import com.cleanroommc.modularui.widget.ScrollWidget;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
@@ -68,8 +69,12 @@ public class EmojiMenuScreen extends CustomModularScreen {
 
     private List<EmojiButton> buttons;
     private List<CategoryRow> rows;
-    private Grid grid;
-    private int columns = 1;
+    /**
+     * The cells flow into as many rows as fit and a hidden cell takes no space, so a search packs its results into the
+     * top of the grid the way a nei search does.
+     */
+    private Flow cells;
+    private ScrollWidget<?> grid;
     private TextFieldWidget search;
     private String query;
     private String lastText;
@@ -105,8 +110,6 @@ public class EmojiMenuScreen extends CustomModularScreen {
 
         int contentX = SIDEBAR_W + 5;
         int contentW = Math.max(64, panelW - contentX - 5);
-        int columns = Math.max(1, contentW / (CELL + CELL_GAP * 2));
-        this.columns = columns;
         int searchTop = TOOLBAR_H + 3;
         int searchH = 16;
         int gridTop = searchTop + searchH + 3;
@@ -144,9 +147,12 @@ public class EmojiMenuScreen extends CustomModularScreen {
                 .hintColor(TEXT_MUTED).setTextColor(TEXT).setMaxLength(32).left(contentX).top(searchTop)
                 .size(contentW, searchH);
 
-        this.grid = new Grid().width(contentW).height(gridH).collapseDisabledChild()
-                .scrollable(new VerticalScrollData(true)).minElementMargin(CELL_GAP, CELL_GAP)
-                .gridOf(columns, this.buildCells());
+        this.cells = Flow.row().wrap().collapseDisabledChild().childPadding(CELL_GAP).width(contentW);
+        for (EmojiButton button : this.buildCells()) {
+            this.cells.child(button);
+        }
+        this.grid = new ScrollWidget<>(new VerticalScrollData(true)).size(contentW, gridH);
+        this.grid.child(this.cells);
 
         panel.child(this.search);
         panel.child(this.grid.left(contentX).top(gridTop));
@@ -250,7 +256,7 @@ public class EmojiMenuScreen extends CustomModularScreen {
                 : null;
         boolean favoritesOnly = this.selectedCategory == ROW_FAVORITES;
         int matched = 0;
-        List<EmojiButton> shown = new ArrayList<>();
+        int shown = 0;
         for (EmojiButton button : this.buttons) {
             boolean inSection = favoritesOnly ? EmojiFavorites.contains(button.emoji)
                     : category == null || category.equals(button.emoji.group);
@@ -259,16 +265,15 @@ public class EmojiMenuScreen extends CustomModularScreen {
                 ++matched;
             }
             boolean visible = matches && matched <= MAX_CELLS;
-            button.setEnabled(visible);
             if (visible) {
-                shown.add(button);
+                ++shown;
             }
+            button.setEnabled(visible);
         }
         this.matchedCount = matched;
-        this.shownCount = shown.size();
-        // Disabling a cell only hides it, the grid keeps its slot. Rebuild the matrix from the matches so the
-        // result packs into the top of the grid and narrows down while typing, the way a nei search does.
-        this.grid.gridOf(this.columns, shown);
+        this.shownCount = shown;
+        // A collapsed cell takes no space, so the matches close up instead of leaving the slots of the hidden cells.
+        this.cells.scheduleResize();
         this.grid.scheduleResize();
     }
 
