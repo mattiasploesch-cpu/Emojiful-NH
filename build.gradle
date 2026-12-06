@@ -1,3 +1,11 @@
 plugins {
     id 'com.gtnewhorizons.gtnhconvention'
 }
+
+dependencies {
+    // Discord and twemoji ship their emoji artwork as svg, the mod rasterizes those with this pure java renderer.
+    // shadowImplementation is what the convention packs into the released jar, implementation only puts it on the
+    // compile classpath.
+    implementation 'com.formdev:svgSalamander:1.1.4'
+    shadowImplementation 'com.formdev:svgSalamander:1.1.4'
+}

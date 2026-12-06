@@ -57,7 +57,7 @@ USER_AGENT = "Emojiful-DiscordFetcher/1.0"
 DEFAULT_OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources/assets/emojiful"
 PACK_PATH = pathlib.Path("packs/gtnh/discord.pack.json")
 PACK_RESOURCE = "assets/emojiful/packs/gtnh/discord.pack.json"
-PACK_LABEL = "GTNH | Discord"
+PACK_LABEL = "GTNH Emojis"
 RETRIES = 3
 AUTH_MODES = ("bot", "bearer", "user")
 # Discord answers 403 for two very different things: missing access to a guild (50001) and a
