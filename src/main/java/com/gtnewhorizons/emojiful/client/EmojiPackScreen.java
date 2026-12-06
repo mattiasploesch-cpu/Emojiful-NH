@@ -19,6 +19,7 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.viewport.GuiContext;
 import com.cleanroommc.modularui.theme.WidgetTheme;
 import com.cleanroommc.modularui.value.StringValue;
+import com.cleanroommc.modularui.widget.ScrollWidget;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
@@ -144,8 +145,12 @@ public class EmojiPackScreen extends ModularScreen {
                 .hintColor(TEXT_MUTED).setTextColor(TEXT).setMaxLength(32).left(contentX).top(searchTop)
                 .size(contentW, searchH);
 
-        browser.grid = new Grid().width(contentW).height(gridH).collapseDisabledChild()
-                .scrollable(new VerticalScrollData(true)).gridOf(1, browser.buildRows(contentW));
+        browser.cells = Flow.col().collapseDisabledChild().width(contentW).coverChildrenHeight();
+        for (PackRow row : browser.buildRows(contentW)) {
+            browser.cells.child(row);
+        }
+        browser.grid = new ScrollWidget<>(new VerticalScrollData(true)).size(contentW, gridH);
+        browser.grid.child(browser.cells);
 
         panel.child(search);
         panel.child(browser.grid.left(contentX).top(gridTop));
@@ -183,7 +188,8 @@ public class EmojiPackScreen extends ModularScreen {
         private static String rememberedStyle;
         private static String rememberedQuery = "";
 
-        private Grid grid;
+        private ScrollWidget<?> grid;
+        private Flow cells;
         private String selectedStyle;
         private String query;
 
@@ -271,6 +277,8 @@ public class EmojiPackScreen extends ModularScreen {
             }
             this.matchedCount = matched;
             this.shownCount = matched;
+            // A collapsed row takes no space, so a filtered list closes up instead of leaving empty rows.
+            this.cells.scheduleResize();
             this.grid.scheduleResize();
         }
 

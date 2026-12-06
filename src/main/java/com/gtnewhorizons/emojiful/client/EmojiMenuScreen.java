@@ -147,7 +147,10 @@ public class EmojiMenuScreen extends CustomModularScreen {
                 .hintColor(TEXT_MUTED).setTextColor(TEXT).setMaxLength(32).left(contentX).top(searchTop)
                 .size(contentW, searchH);
 
-        this.cells = Flow.row().wrap().collapseDisabledChild().childPadding(CELL_GAP).width(contentW);
+        // A flow is only as tall as its parent unless it covers its children, and wrapped rows would then be hidden
+        // below the visible part instead of making the list scroll.
+        this.cells = Flow.row().wrap().collapseDisabledChild().childPadding(CELL_GAP).crossAxisChildPadding(CELL_GAP)
+                .width(contentW).coverChildrenHeight();
         for (EmojiButton button : this.buildCells()) {
             this.cells.child(button);
         }

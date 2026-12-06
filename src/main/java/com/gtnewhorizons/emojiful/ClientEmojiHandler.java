@@ -46,6 +46,7 @@ public class ClientEmojiHandler {
     private static final String PACKS_DIR = "config/emojiful/packs";
     private static final TypeToken<Map<String, EmojiDefinition>> PACK_TYPE = new TypeToken<Map<String, EmojiDefinition>>() {};
     private static final Set<String> NAMES = new HashSet<>();
+    private static final Map<String, Integer> SKIP_REASONS = new LinkedHashMap<>();
     private static final int PRELOAD_LIMIT = 64;
     private static final List<EmojiCategory> SERVER_CATEGORIES = new ArrayList<>();
     private static List<EmojiDefinition> SERVER_DEFINITIONS = new ArrayList<>();
@@ -106,10 +107,10 @@ public class ClientEmojiHandler {
                 if (name.toLowerCase(Locale.ROOT).endsWith(PACK_SUFFIX)) {
                     ++packs;
                     int before = Constants.EMOJI_LIST.size();
+                    SKIP_REASONS.clear();
                     addPack(gson, file.getValue());
                     // One line per pack, so a pack that was added in the browser but shows nothing tells why.
-                    Constants.LOG.info(
-                            "Emoji pack " + name + " added " + (Constants.EMOJI_LIST.size() - before) + " emojis");
+                    logPack(name, Constants.EMOJI_LIST.size() - before);
                 } else {
                     addDefinitions(
                             new EmojiDefinition[] { gson.fromJson(file.getValue(), EmojiDefinition.class) },
@@ -296,13 +297,31 @@ public class ClientEmojiHandler {
         SERVER_CATEGORIES.clear();
         RESOURCEPACK_COUNT = 0;
         SKIPPED_COUNT = 0;
+        SKIP_REASONS.clear();
     }
 
-    private static void skip(String message) {
+    private static void skip(String reason, String message) {
         ++SKIPPED_COUNT;
+        SKIP_REASONS.merge(reason, 1, Integer::sum);
         if (EmojifulConfig.logSkippedEmojis()) {
             Constants.LOG.warn(message);
         }
+    }
+
+    private static void logPack(String file, int added) {
+        if (SKIP_REASONS.isEmpty()) {
+            Constants.LOG.info("Emoji pack " + file + " added " + added + " emojis");
+            return;
+        }
+        StringBuilder reasons = new StringBuilder();
+        for (Map.Entry<String, Integer> entry : SKIP_REASONS.entrySet()) {
+            if (reasons.length() > 0) {
+                reasons.append(", ");
+            }
+            reasons.append(entry.getValue()).append(' ').append(entry.getKey());
+        }
+        Constants.LOG.info("Emoji pack " + file + " added " + added + " emojis, skipped " + reasons.toString());
+        SKIP_REASONS.clear();
     }
 
     public static void logSummary() {
@@ -322,26 +341,27 @@ public class ClientEmojiHandler {
         }
         for (EmojiDefinition definition : definitions) {
             if (definition == null) {
-                skip("Skipping an empty emoji definition");
+                skip("empty", "Skipping an empty emoji definition");
                 continue;
             }
             if (definition.name == null) {
-                skip("Skipping an emoji definition without a name");
+                skip("without a name", "Skipping an emoji definition without a name");
                 continue;
             }
             definition.normalize();
             List<String> keys = definition.resolveKeys();
             if (keys.isEmpty()) {
-                skip("Skipping the emoji " + definition.name + ", it needs at least one key");
+                skip("without a key", "Skipping the emoji " + definition.name + ", it needs at least one key");
                 continue;
             }
             if (!NAMES.add(definition.name)) {
-                skip("Skipping the emoji " + definition.name + ", it is defined more than once");
+                skip("duplicate", "Skipping the emoji " + definition.name + ", it is defined more than once");
                 continue;
             }
             Emoji emoji = EmojiProvider.create(definition);
             if (emoji == null) {
                 skip(
+                        "unknown api " + definition.api,
                         "Skipping the emoji " + definition.name
                                 + ", unknown api "
                                 + definition.api
@@ -358,7 +378,9 @@ public class ClientEmojiHandler {
                     && !Emoji.RESOURCE_PATH.matcher(definition.path).matches() ? null : definition.path;
             emoji.cacheDirectory = worldBased ? EmojiCache.worldDirectory() : EmojiCache.globalDirectory();
             if (!emoji.hasSource()) {
-                skip("Skipping the emoji " + definition.name + ", it needs a url, a path or an api");
+                skip(
+                        "without a source",
+                        "Skipping the emoji " + definition.name + ", it needs a url, a path or an api");
                 continue;
             }
             Constants.EMOJI_LIST.add(emoji);
