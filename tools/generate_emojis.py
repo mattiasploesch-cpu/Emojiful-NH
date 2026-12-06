@@ -83,6 +83,9 @@ STYLES = [
         "prefixes": ["2D/png/128/emoji_u"],
     },
 ]
+# Packs that are not generated from the emoji-datasource list, the GTNH discord set is written by
+# tools/fetch_discord_emojis.py and has to survive a regeneration.
+HAND_WRITTEN = {"gtnh"}
 DEFAULT_OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources/assets/emojiful"
 DEFAULT_LIMIT = 100
 MAX_EXTRA_KEYS = 2
@@ -252,6 +255,22 @@ def pick_keys(item, name, used):
     return keys
 
 
+def hand_written_packs(packs_dir):
+    """Index entries of the packs that are written by hand instead of generated."""
+    packs = []
+    for path in sorted((packs_dir / "gtnh").glob("*.pack.json")):
+        category = path.name[: -len(".pack.json")]
+        packs.append(
+            {
+                "name": "GTNH | " + pretty(category),
+                "file": "gtnh-" + path.name,
+                "resource": "assets/emojiful/packs/gtnh/" + path.name,
+                "count": len(json.loads(path.read_text(encoding="utf-8"))),
+            }
+        )
+    return packs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUTPUT, help="the assets/emojiful folder")
@@ -267,10 +286,10 @@ def main():
     if args.clean:
         stale = list(emoji_dir.glob("*.pack.json")) + list(emoji_dir.glob("*/*.pack.json"))
         stale += list(packs_dir.glob("*.pack.json")) + list(packs_dir.glob("*/*.pack.json"))
-        for path in stale:
+        for path in [path for path in stale if path.parent.name not in HAND_WRITTEN]:
             path.unlink()
         for empty in list(emoji_dir.glob("*/")) + list(packs_dir.glob("*/")):
-            if not any(empty.iterdir()):
+            if not any(empty.iterdir()) and empty.name not in HAND_WRITTEN:
                 empty.rmdir()
 
     style_entries = []
@@ -288,8 +307,8 @@ def main():
         used.update(key[1:-1] for key in definition["keys"])
     print("default    %5d definitions" % len(default_pack))
 
-    index = []
-    total = len(default_pack)
+    index = hand_written_packs(packs_dir)
+    total = len(default_pack) + sum(pack["count"] for pack in index)
     for position, (style, items) in enumerate(style_entries):
         by_category = {}
         for item in items:

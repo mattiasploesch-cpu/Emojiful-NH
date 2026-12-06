@@ -1,6 +1,12 @@
 {
   "packs": [
     {
+      "name": "GTNH | Discord",
+      "file": "gtnh-discord.pack.json",
+      "resource": "assets/emojiful/packs/gtnh/discord.pack.json",
+      "count": 2
+    },
+    {
       "name": "Twemoji | Activities",
       "file": "twemoji-activities.pack.json",
       "resource": "assets/emojiful/packs/twemoji/activities.pack.json",
